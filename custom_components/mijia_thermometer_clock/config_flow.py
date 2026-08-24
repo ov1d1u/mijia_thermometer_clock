@@ -7,7 +7,7 @@ from typing import Any
 
 import voluptuous as vol
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, FlowResult
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.const import CONF_MAC, CONF_NAME
@@ -38,7 +38,7 @@ class MijiaTemperatureClockConfigFlow(ConfigFlow, domain=DOMAIN):
         if not service_data:
             return False
 
-        if service_data and len(service_data) >= 4:
+        if len(service_data) >= 4:
             if service_data[2] + (service_data[3] << 8) == 0x2542 or \
                 service_data[2] + (service_data[3] << 8) == 0x16e4:
                 return True
@@ -47,7 +47,6 @@ class MijiaTemperatureClockConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _validate_device(self, mijia):
         try:
             await mijia.connect()
-            await mijia.disconnect()
         except Exception as e:
             _LOGGER.error(e)
             return "device_validation_error"
@@ -88,7 +87,7 @@ class MijiaTemperatureClockConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_manual_mac(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Handle manual mac step."""
         if user_input is not None:
             self.mac = user_input[CONF_MAC]

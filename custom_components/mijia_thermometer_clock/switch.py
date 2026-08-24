@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from homeassistant.const import CONF_NAME
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.config_entries import ConfigEntry
@@ -8,6 +10,8 @@ from homeassistant.components.switch import SwitchEntity
 from .const import CONFIG_UPDATED
 from .entity import async_device_device_info_fn
 from .mijia_clock import Mijia
+
+_LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
     instance: Mijia = config_entry.runtime_data
@@ -39,3 +43,6 @@ class MijiaTemperatureUnitSwitch(SwitchEntity):
     async def config_updated(self, instance: Mijia):
         self._attr_is_on = self._instance.use_fahrenheit
         self.async_write_ha_state()
+
+    async def async_will_remove_from_hass(self) -> None:
+        self._instance.eventbus.remove_listener(CONFIG_UPDATED, self.config_updated)

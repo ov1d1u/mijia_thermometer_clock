@@ -26,13 +26,6 @@ SETTINGS_CHAR = "EBE0CCBE-7A0A-4B0C-8A1A-6FF2997DA3A6"
 
 
 class Mijia:
-    client: BleakClient = None
-    eventbus = EventBus()
-
-    use_fahrenheit = None
-    _connect_lock = asyncio.Lock()
-    _disconnect_task = None
-
     def __init__(
         self,
         hass: HomeAssistant,
@@ -43,6 +36,11 @@ class Mijia:
         self.hass = hass
         self.mac = mac
         self.name = name
+        self.client: BleakClient = None
+        self.eventbus = EventBus()
+        self.use_fahrenheit = None
+        self._connect_lock = asyncio.Lock()
+        self._disconnect_task = None
 
     @property
     def is_connected(self):
@@ -77,7 +75,7 @@ class Mijia:
             return True
 
     async def connect_if_needed(self):
-        if self.use_fahrenheit is None:
+        if not self.is_connected:
             await self.connect()
             await self.delayed_disconnect()
 
@@ -174,7 +172,7 @@ class Mijia:
 
     async def _read_config(self):
         use_fahrenheit = await self._read_gatt_char(SETTINGS_CHAR)
-        self.use_fahrenheit = use_fahrenheit == b"\x01"
+        self.use_fahrenheit = len(use_fahrenheit) > 0 and use_fahrenheit[0] == 0x01
         self.eventbus.send(CONFIG_UPDATED, self)
 
     def _get_bytes_from_time(
@@ -190,7 +188,7 @@ class Mijia:
         Returns:
             bytes: The bytes needed to set the time of the device to `timestamp` considering the timezone offset.
         """
-        return pack('<IB', timestamp, timezone_offset)
+        return pack('<Ib', timestamp, timezone_offset)
 
     def _on_disconnect(self, client: BleakClient):
         if self._disconnect_task is not None:
@@ -198,5 +196,6 @@ class Mijia:
             self._disconnect_task = None
 
         _LOGGER.debug(f"Disconnected from {self.mac}")
+        self.eventbus.send(DEVICE_DISCONNECTED, self)
         self.eventbus.send(DEVICE_DISCONNECTED, self)
         self.client = None

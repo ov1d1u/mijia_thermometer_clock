@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME
@@ -8,6 +10,8 @@ from homeassistant.helpers.entity import EntityCategory, DeviceInfo
 from .entity import async_device_device_info_fn
 from .mijia_clock import Mijia
 from .const import DEVICE_CONNECTED, DEVICE_DISCONNECTED
+
+_LOGGER = logging.getLogger(__name__)
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
     instance: Mijia = config_entry.runtime_data
@@ -39,9 +43,13 @@ class MijiaConnectedBinarySensor(BinarySensorEntity):
     async def on_connect(self, instance: Mijia):
         self._attr_is_on = True
         self._attr_icon = "mdi:bluetooth-connect"
-        self.schedule_update_ha_state()
+        self.async_write_ha_state()
 
     async def on_disconnect(self, instance: Mijia):
         self._attr_is_on = False
         self._attr_icon = "mdi:bluetooth-off"
-        self.schedule_update_ha_state()
+        self.async_write_ha_state()
+
+    async def async_will_remove_from_hass(self) -> None:
+        self._instance.eventbus.remove_listener(DEVICE_CONNECTED, self.on_connect)
+        self._instance.eventbus.remove_listener(DEVICE_DISCONNECTED, self.on_disconnect)

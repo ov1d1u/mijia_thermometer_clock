@@ -54,9 +54,10 @@ def async_register_services(hass: HomeAssistant) -> None:
 
         return mac
 
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_SET_TIME,
-        async_set_time,
-        schema=SET_TIME_SCHEMA
-    )
+    if not hass.services.has_service(DOMAIN, SERVICE_SET_TIME):
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_SET_TIME,
+            async_set_time,
+            schema=SET_TIME_SCHEMA
+        )

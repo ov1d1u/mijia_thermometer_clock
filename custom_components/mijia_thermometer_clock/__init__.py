@@ -43,7 +43,7 @@ async def async_setup_entry(
     ):
         """Subscribe to bluetooth changes."""
         _LOGGER.debug("New service_info: %s", service_info)
-        hass.loop.create_task(_connect_if_needed())
+        hass.async_create_task(_connect_if_needed())
 
     entry.async_on_unload(
         bluetooth.async_register_callback(
