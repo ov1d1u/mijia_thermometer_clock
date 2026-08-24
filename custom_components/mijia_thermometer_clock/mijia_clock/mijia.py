@@ -3,6 +3,7 @@ import logging
 import time
 from struct import pack
 from bleak import BleakClient
+from bleak_retry_connector import establish_connection, BleakClientWithServiceCache
 
 from homeassistant.core import HomeAssistant
 from homeassistant.components.bluetooth import (
@@ -15,7 +16,6 @@ from ..const import (
     DEVICE_CONNECTED,
     DEVICE_DISCONNECTED,
     CONNECTION_TIMEOUT,
-    RETRY_INTERVAL,
     DISCONNECT_DELAY
 )
 from ..exceptions import NotConnectedError
@@ -36,7 +36,7 @@ class Mijia:
         self.hass = hass
         self.mac = mac
         self.name = name
-        self.client: BleakClient = None
+        self.client: BleakClientWithServiceCache = None
         self.eventbus = EventBus()
         self.use_fahrenheit = None
         self._connect_lock = asyncio.Lock()
@@ -55,11 +55,15 @@ class Mijia:
             if device is None:
                 _LOGGER.error(f"No adapters can reach the device with address {self.mac}")
                 return False
-            self.client = BleakClient(device, disconnected_callback=self._on_disconnect)
 
             _LOGGER.debug(f"Connecting to {self.mac}...")
             try:
-                await self.client.connect()
+                self.client = await establish_connection(
+                    BleakClientWithServiceCache,
+                    device,
+                    self.name,
+                    disconnected_callback=self._on_disconnect,
+                )
             except Exception as e:
                 _LOGGER.debug(f"Failed to connect to {self.mac}: {e}")
                 return False
@@ -75,7 +79,10 @@ class Mijia:
             return True
 
     async def connect_if_needed(self):
-        if not self.is_connected:
+        # use_fahrenheit is None only before the first successful config read.
+        # Once set, the device stays disconnected until an explicit service call
+        # triggers _ensure_connected(), preventing reconnects on every BLE advertisement.
+        if self.use_fahrenheit is None:
             await self.connect()
             await self.delayed_disconnect()
 
@@ -143,21 +150,17 @@ class Mijia:
         self._disconnect_task = loop.create_task(_delayed_disconnect())
 
     async def _ensure_connected(self):
-        async def wait_for_connected():
-            while not self.client or not self.client.is_connected:
-                success = await self.connect()
-                if success:
-                    _LOGGER.info("Successfully connected to the Bluetooth device.")
-                    return
-                else:
-                    _LOGGER.error("Failed to connect. Retrying in %s seconds...", RETRY_INTERVAL)
-                    await asyncio.sleep(RETRY_INTERVAL)
+        if self.is_connected:
+            return
 
         try:
-            await asyncio.wait_for(wait_for_connected(), CONNECTION_TIMEOUT)
+            await asyncio.wait_for(self.connect(), CONNECTION_TIMEOUT)
         except asyncio.TimeoutError:
             _LOGGER.error("Connection timeout.")
             raise NotConnectedError("Connection timeout")
+
+        if not self.is_connected:
+            raise NotConnectedError("Failed to connect")
 
     async def _read_gatt_char(self, uuid: str) -> bytes:
         if self.client and self.client.is_connected:
@@ -196,6 +199,5 @@ class Mijia:
             self._disconnect_task = None
 
         _LOGGER.debug(f"Disconnected from {self.mac}")
-        self.eventbus.send(DEVICE_DISCONNECTED, self)
         self.eventbus.send(DEVICE_DISCONNECTED, self)
         self.client = None
