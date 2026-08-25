@@ -12,3 +12,12 @@ set_time:
       required: true
       selector:
         datetime:
+
+sync_time:
+  description: "Sync the clock's time with Home Assistant's current time."
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: mijia_thermometer_clock
