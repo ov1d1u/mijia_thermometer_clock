@@ -2,23 +2,21 @@ import asyncio
 import logging
 import time
 from struct import pack
+
 from bleak import BleakClient
-from bleak_retry_connector import establish_connection, BleakClientWithServiceCache
-
+from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
+from homeassistant.components.bluetooth import async_ble_device_from_address
 from homeassistant.core import HomeAssistant
-from homeassistant.components.bluetooth import (
-    async_ble_device_from_address
-)
 
-from .eventbus import EventBus
 from ..const import (
     CONFIG_UPDATED,
+    CONNECTION_TIMEOUT,
     DEVICE_CONNECTED,
     DEVICE_DISCONNECTED,
-    CONNECTION_TIMEOUT,
-    DISCONNECT_DELAY
+    DISCONNECT_DELAY,
 )
 from ..exceptions import NotConnectedError
+from .eventbus import EventBus
 
 _LOGGER = logging.getLogger(__name__)
 TIME_CHAR = "EBE0CCB7-7A0A-4B0C-8A1A-6FF2997DA3A6"
@@ -26,12 +24,7 @@ SETTINGS_CHAR = "EBE0CCBE-7A0A-4B0C-8A1A-6FF2997DA3A6"
 
 
 class Mijia:
-    def __init__(
-        self,
-        hass: HomeAssistant,
-        mac: str,
-        name: str
-    ):
+    def __init__(self, hass: HomeAssistant, mac: str, name: str):
         """Initialize the Mijia clock."""
         self.hass = hass
         self.mac = mac
@@ -51,9 +44,13 @@ class Mijia:
             if self.client and self.client.is_connected:
                 return True
 
-            device = async_ble_device_from_address(self.hass, self.mac, connectable=True)
+            device = async_ble_device_from_address(
+                self.hass, self.mac, connectable=True
+            )
             if device is None:
-                _LOGGER.error(f"No adapters can reach the device with address {self.mac}")
+                _LOGGER.error(
+                    f"No adapters can reach the device with address {self.mac}"
+                )
                 return False
 
             _LOGGER.debug(f"Connecting to {self.mac}...")
@@ -95,15 +92,13 @@ class Mijia:
         return False
 
     async def set_time(
-        self,
-        timestamp: int,
-        timezone_offset: int | None = None
+        self, timestamp: int, timezone_offset: int | None = None
     ) -> bool:
         start_time = time.time()
 
         if timezone_offset is None:
             is_dst = time.daylight and time.localtime().tm_isdst > 0
-            utc_offset = - (time.altzone if is_dst else time.timezone)
+            utc_offset = -(time.altzone if is_dst else time.timezone)
             timezone_offset = int(utc_offset / 3600)
 
         _LOGGER.debug(f"Set time to {timestamp}, tz offset: {timezone_offset}")
@@ -113,10 +108,7 @@ class Mijia:
         # Account for time passed while connecting
         timestamp = int(timestamp + (time.time() - start_time))
 
-        timestamp_bytes = self._get_bytes_from_time(
-            timestamp,
-            timezone_offset
-        )
+        timestamp_bytes = self._get_bytes_from_time(timestamp, timezone_offset)
 
         await self._write_gatt_char(TIME_CHAR, timestamp_bytes)
 
@@ -155,7 +147,7 @@ class Mijia:
 
         try:
             await asyncio.wait_for(self.connect(), CONNECTION_TIMEOUT)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             _LOGGER.error("Connection timeout.")
             raise NotConnectedError("Connection timeout")
 
@@ -178,11 +170,7 @@ class Mijia:
         self.use_fahrenheit = len(use_fahrenheit) > 0 and use_fahrenheit[0] == 0x01
         self.eventbus.send(CONFIG_UPDATED, self)
 
-    def _get_bytes_from_time(
-        self,
-        timestamp: int,
-        timezone_offset: int
-    ) -> bytes:
+    def _get_bytes_from_time(self, timestamp: int, timezone_offset: int) -> bytes:
         """Generate the bytes to set the time on the LYWSD02MMC clock with Daylight Saving Time adjustment.
         Args:
             timestamp (int): The timestamp to set
@@ -191,7 +179,7 @@ class Mijia:
         Returns:
             bytes: The bytes needed to set the time of the device to `timestamp` considering the timezone offset.
         """
-        return pack('<Ib', timestamp, timezone_offset)
+        return pack("<Ib", timestamp, timezone_offset)
 
     def _on_disconnect(self, client: BleakClient):
         if self._disconnect_task is not None:

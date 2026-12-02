@@ -2,16 +2,17 @@ from __future__ import annotations
 
 import logging
 
+from homeassistant.components.switch import SwitchEntity
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME
 from homeassistant.helpers.entity import DeviceInfo
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.components.switch import SwitchEntity
 
 from .const import CONFIG_UPDATED
 from .entity import async_device_device_info_fn
 from .mijia_clock import Mijia
 
 _LOGGER = logging.getLogger(__name__)
+
 
 async def async_setup_entry(hass, config_entry, async_add_entities):
     instance: Mijia = config_entry.runtime_data
@@ -32,7 +33,9 @@ class MijiaTemperatureUnitSwitch(SwitchEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        return async_device_device_info_fn(self._instance, self._config_entry.data[CONF_NAME])
+        return async_device_device_info_fn(
+            self._instance, self._config_entry.data[CONF_NAME]
+        )
 
     async def async_turn_on(self, **kwargs):
         await self._instance.set_use_fahrenheit(True)

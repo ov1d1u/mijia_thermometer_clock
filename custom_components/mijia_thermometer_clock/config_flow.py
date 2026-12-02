@@ -6,17 +6,14 @@ import logging
 from typing import Any
 
 import voluptuous as vol
-
+from homeassistant.components.bluetooth import async_discovered_service_info
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.helpers.device_registry import format_mac
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.const import CONF_MAC, CONF_NAME
-from homeassistant.components.bluetooth import (
-    async_discovered_service_info
-)
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.device_registry import format_mac
 
-from .mijia_clock import Mijia
 from .const import DOMAIN
+from .mijia_clock import Mijia
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,11 +35,10 @@ class MijiaTemperatureClockConfigFlow(ConfigFlow, domain=DOMAIN):
         if not service_data:
             return False
 
-        if len(service_data) >= 4:
-            if service_data[2] + (service_data[3] << 8) == 0x2542 or \
-                service_data[2] + (service_data[3] << 8) == 0x16e4:
-                return True
-        return False
+        return len(service_data) >= 4 and (
+            service_data[2] + (service_data[3] << 8) == 0x2542
+            or service_data[2] + (service_data[3] << 8) == 0x16E4
+        )
 
     async def _validate_device(self, mijia):
         try:
@@ -54,7 +50,7 @@ class MijiaTemperatureClockConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self,
         user_input: dict[str, Any] | None = None,
-        errors: dict[str, str] | None = None
+        errors: dict[str, str] | None = None,
     ) -> ConfigFlowResult:
         """Handle the initial step."""
         if user_input is not None:
@@ -62,7 +58,9 @@ class MijiaTemperatureClockConfigFlow(ConfigFlow, domain=DOMAIN):
                 return await self.async_step_manual_mac()
 
             self.mac = user_input[CONF_MAC]
-            await self.async_set_unique_id(format_mac(self.mac), raise_on_progress=False)
+            await self.async_set_unique_id(
+                format_mac(self.mac), raise_on_progress=False
+            )
             self._abort_if_unique_id_configured()
             return await self.async_step_validate()
 
@@ -75,14 +73,12 @@ class MijiaTemperatureClockConfigFlow(ConfigFlow, domain=DOMAIN):
         device_options[MANUAL_MAC] = "Enter MAC address manually"
 
         return self.async_show_form(
-            step_id='user',
-            data_schema=vol.Schema({
-                vol.Required(CONF_MAC): vol.In(device_options)
-            }),
+            step_id="user",
+            data_schema=vol.Schema({vol.Required(CONF_MAC): vol.In(device_options)}),
             description_placeholders={
                 "description": "Please select a device to configure"
             },
-            errors=errors
+            errors=errors,
         )
 
     async def async_step_manual_mac(
@@ -91,21 +87,20 @@ class MijiaTemperatureClockConfigFlow(ConfigFlow, domain=DOMAIN):
         """Handle manual mac step."""
         if user_input is not None:
             self.mac = user_input[CONF_MAC]
-            await self.async_set_unique_id(format_mac(self.mac), raise_on_progress=False)
+            await self.async_set_unique_id(
+                format_mac(self.mac), raise_on_progress=False
+            )
             self._abort_if_unique_id_configured()
             return await self.async_step_validate()
 
         return self.async_show_form(
             step_id="manual_mac",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_MAC): str
-                }
-            ),
-            errors={})
+            data_schema=vol.Schema({vol.Required(CONF_MAC): str}),
+            errors={},
+        )
 
     async def async_step_validate(
-        self, user_input: "dict[str, Any] | None" = None
+        self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Handle validate step."""
         error = None
@@ -130,20 +125,12 @@ class MijiaTemperatureClockConfigFlow(ConfigFlow, domain=DOMAIN):
             self.name = user_input[CONF_NAME]
 
             return self.async_create_entry(
-                title=self.name,
-                data = {
-                    CONF_MAC: self.mac,
-                    CONF_NAME: self.name
-                }
+                title=self.name, data={CONF_MAC: self.mac, CONF_NAME: self.name}
             )
 
         return self.async_show_form(
             step_id="name",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_NAME, default=self.name): str
-                }
-            ),
+            data_schema=vol.Schema({vol.Required(CONF_NAME, default=self.name): str}),
             errors={},
         )
 

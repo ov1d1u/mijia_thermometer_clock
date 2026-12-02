@@ -1,28 +1,23 @@
 """The Mijia Temperature and Humidity Monitor Clock integration."""
 
 from __future__ import annotations
+
 import logging
 
-from homeassistant.components.bluetooth.match import ADDRESS, BluetoothCallbackMatcher
-from homeassistant.const import Platform, CONF_MAC, CONF_NAME
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.components import bluetooth
+from homeassistant.components.bluetooth.match import ADDRESS, BluetoothCallbackMatcher
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_MAC, CONF_NAME, Platform
+from homeassistant.core import HomeAssistant, callback
 
 from .mijia_clock import Mijia
 from .services import async_register_services
 
 _LOGGER = logging.getLogger(__name__)
-PLATFORMS: list[Platform] = [
-    Platform.SWITCH,
-    Platform.BINARY_SENSOR
-]
+PLATFORMS: list[Platform] = [Platform.SWITCH, Platform.BINARY_SENSOR]
 
 
-async def async_setup_entry(
-    hass: HomeAssistant,
-    entry: ConfigEntry
-) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Qingping CGD1 Alarm Clock from a config entry."""
 
     mac = entry.options.get(CONF_MAC, None) or entry.data.get(CONF_MAC, None)
@@ -39,7 +34,7 @@ async def async_setup_entry(
     @callback
     def _async_discovered_device(
         service_info: bluetooth.BluetoothServiceInfoBleak,
-        change: bluetooth.BluetoothChange
+        change: bluetooth.BluetoothChange,
     ):
         """Subscribe to bluetooth changes."""
         _LOGGER.debug("New service_info: %s", service_info)
@@ -50,7 +45,7 @@ async def async_setup_entry(
             hass,
             _async_discovered_device,
             BluetoothCallbackMatcher({ADDRESS: mac}),
-            bluetooth.BluetoothScanningMode.PASSIVE
+            bluetooth.BluetoothScanningMode.PASSIVE,
         )
     )
 
@@ -59,6 +54,7 @@ async def async_setup_entry(
 
     return True
 
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -66,6 +62,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         instance: Mijia = entry.runtime_data
         await instance.disconnect()
     return unload_ok
+
 
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Handle options update."""

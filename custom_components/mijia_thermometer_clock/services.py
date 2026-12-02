@@ -1,30 +1,28 @@
 from __future__ import annotations
-from datetime import datetime
-import voluptuous as vol
 
-from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH
+from datetime import datetime
+
+import voluptuous as vol
+from homeassistant.const import ATTR_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
-from homeassistant.const import ATTR_DEVICE_ID
+from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH
 from homeassistant.util import dt as dt_util
 
-from .const import (
-    DOMAIN,
-    CONF_TIME,
-    SERVICE_SET_TIME,
-    SERVICE_SYNC_TIME
-)
+from .const import CONF_TIME, DOMAIN, SERVICE_SET_TIME, SERVICE_SYNC_TIME
 from .mijia_clock import Mijia
 
-SET_TIME_SCHEMA = vol.Schema({
-    vol.Required(ATTR_DEVICE_ID): str,
-    vol.Required(CONF_TIME): cv.datetime
-})
+SET_TIME_SCHEMA = vol.Schema(
+    {vol.Required(ATTR_DEVICE_ID): str, vol.Required(CONF_TIME): cv.datetime}
+)
 
-SYNC_TIME_SCHEMA = vol.Schema({
-    vol.Required(ATTR_DEVICE_ID): str,
-})
+SYNC_TIME_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_DEVICE_ID): str,
+    }
+)
+
 
 def async_register_services(hass: HomeAssistant) -> None:
     async def async_set_time(call: ServiceCall) -> None:
@@ -62,10 +60,7 @@ def async_register_services(hass: HomeAssistant) -> None:
 
     if not hass.services.has_service(DOMAIN, SERVICE_SET_TIME):
         hass.services.async_register(
-            DOMAIN,
-            SERVICE_SET_TIME,
-            async_set_time,
-            schema=SET_TIME_SCHEMA
+            DOMAIN, SERVICE_SET_TIME, async_set_time, schema=SET_TIME_SCHEMA
         )
 
     async def async_sync_time(call: ServiceCall) -> None:
@@ -86,8 +81,5 @@ def async_register_services(hass: HomeAssistant) -> None:
 
     if not hass.services.has_service(DOMAIN, SERVICE_SYNC_TIME):
         hass.services.async_register(
-            DOMAIN,
-            SERVICE_SYNC_TIME,
-            async_sync_time,
-            schema=SYNC_TIME_SCHEMA
+            DOMAIN, SERVICE_SYNC_TIME, async_sync_time, schema=SYNC_TIME_SCHEMA
         )

@@ -5,19 +5,18 @@ import logging
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_NAME
-from homeassistant.helpers.entity import EntityCategory, DeviceInfo
+from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 
+from .const import DEVICE_CONNECTED, DEVICE_DISCONNECTED
 from .entity import async_device_device_info_fn
 from .mijia_clock import Mijia
-from .const import DEVICE_CONNECTED, DEVICE_DISCONNECTED
 
 _LOGGER = logging.getLogger(__name__)
 
+
 async def async_setup_entry(hass, config_entry, async_add_entities):
     instance: Mijia = config_entry.runtime_data
-    async_add_entities([
-        MijiaConnectedBinarySensor(instance, config_entry)
-    ])
+    async_add_entities([MijiaConnectedBinarySensor(instance, config_entry)])
 
 
 class MijiaConnectedBinarySensor(BinarySensorEntity):
@@ -38,7 +37,9 @@ class MijiaConnectedBinarySensor(BinarySensorEntity):
 
     @property
     def device_info(self) -> DeviceInfo:
-        return async_device_device_info_fn(self._instance, self._config_entry.data[CONF_NAME])
+        return async_device_device_info_fn(
+            self._instance, self._config_entry.data[CONF_NAME]
+        )
 
     async def on_connect(self, instance: Mijia):
         self._attr_is_on = True
